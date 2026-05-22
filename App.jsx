@@ -190,27 +190,37 @@ export default function App() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     setTimeout(() => {
-      if (recognitionRef.current) {
-        try { recognitionRef.current.stop(); } catch (_) {}
-      }
-      const r = new SR();
-      r.lang = "es-ES";
-      r.interimResults = false;
-      r.onresult = (e) => {
-        setListening(false);
-        const transcript = e.results[0][0].transcript;
-        if (transcript.trim()) {
-          sendMsgRef.current?.(transcript);
+      try {
+        if (recognitionRef.current) {
+          try { recognitionRef.current.stop(); } catch (_) {}
         }
-      };
-      r.onend = () => setListening(false);
-      r.onerror = () => setListening(false);
-      recognitionRef.current = r;
-      try { r.start(); setListening(true); } catch (_) {}
+        const r = new SR();
+        r.lang = "es-ES";
+        r.interimResults = false;
+        r.onresult = (e) => {
+          setListening(false);
+          const transcript = e.results?.[0]?.[0]?.transcript;
+          if (transcript && transcript.trim()) {
+            sendMsgRef.current?.(transcript);
+          }
+        };
+        r.onend = () => setListening(false);
+        r.onerror = () => setListening(false);
+        recognitionRef.current = r;
+        r.start();
+        setListening(true);
+      } catch (err) {
+        console.error("Error starting auto-listening:", err);
+        setListening(false);
+      }
     }, 600);
   }, []);
 
   const startChat = async () => {
+    if (!apiKey || apiKey === "TU_API_KEY_AQUI") {
+      setShowKeyModal(true);
+      return;
+    }
     setMessages([]);
     convRef.current = [];
     setPhase("chat");
@@ -279,20 +289,26 @@ export default function App() {
     }
     stopSpeaking();
     setIsSpeaking(false);
-    const r = new SR();
-    r.lang = "es-ES";
-    r.interimResults = false;
-    r.onresult = (e) => {
+    try {
+      const r = new SR();
+      r.lang = "es-ES";
+      r.interimResults = false;
+      r.onresult = (e) => {
+        setListening(false);
+        const transcript = e.results?.[0]?.[0]?.transcript;
+        if (transcript && transcript.trim()) {
+          sendMessage(transcript);
+        }
+      };
+      r.onend = () => setListening(false);
+      r.onerror = () => setListening(false);
+      recognitionRef.current = r;
+      r.start();
+      setListening(true);
+    } catch (err) {
+      console.error("Error starting manual listening:", err);
       setListening(false);
-      const transcript = e.results[0][0].transcript;
-      if (transcript.trim()) {
-        sendMessage(transcript);
-      }
-    };
-    r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
-    recognitionRef.current = r;
-    try { r.start(); setListening(true); } catch (_) {}
+    }
   };
 
   const stopListening = () => {
@@ -364,6 +380,13 @@ export default function App() {
       )}
 
       <div className="app">
+        <button 
+          className="settings-trigger" 
+          onClick={() => { setKeyInput(apiKey); setShowKeyModal(true); }}
+          title="Configurar Clave de API de OpenRouter"
+        >
+          ⚙️ CLAVE API
+        </button>
         {/* HEADER */}
         <header className="header">
           <h1>VOCES DE LAS ESCRITURAS</h1>
